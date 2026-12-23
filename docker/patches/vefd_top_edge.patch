@@ -1,0 +1,36 @@
+--- a/src/intersection_algorithm_in_parallel.cu
++++ b/src/intersection_algorithm_in_parallel.cu
+@@ -395,6 +395,7 @@
+ 			//top
+ 			{
+ 				double d[dims];
++				for (i = 0; i < dims; ++i) d[i] = pa2[i] - pa1[i];
+ 				double ab2 = 0.0;
+ 				double ap_dot_ab = 0.0;
+ 
+@@ -1340,9 +1341,14 @@
+ 		printf("Init VEFD done\n");
+     #endif
+ 	}
+-	if(curve1_size * curve2_size > 10000){
++	if((long)curve1_size * curve2_size > 10000){
++		// the kernel may need too many registers for n_thread_per_block threads
++		cudaFuncAttributes attr;
++		if(point_dimensions == 3) cudaFuncGetAttributes(&attr, VEFD<3>);
++		else cudaFuncGetAttributes(&attr, VEFD<2>);
++		const int vefd_threads = min(n_thread_per_block, attr.maxThreadsPerBlock / 32 * 32);
+ 		if(point_dimensions == 3){
+-			VEFD<3><<<n_block, min((curve1_size + n_block - 1)/n_block, n_thread_per_block), n_thread_per_block * 6 * sizeof(double)>>>(
++			VEFD<3><<<n_block, min((curve1_size + n_block - 1)/n_block, vefd_threads), n_thread_per_block * 6 * sizeof(double)>>>(
+ 				*vefd,
+ 				marker,
+ 				dev_bound_next_round,
+@@ -1355,7 +1361,7 @@
+ 				buffer_size
+ 			);
+ 		}else if(point_dimensions == 2){
+-        	VEFD<2><<<n_block, min((curve1_size + n_block - 1)/n_block, n_thread_per_block), n_thread_per_block * 6 * sizeof(double)>>>(
++        	VEFD<2><<<n_block, min((curve1_size + n_block - 1)/n_block, vefd_threads), n_thread_per_block * 6 * sizeof(double)>>>(
+             	*vefd,
+ 				marker,
+             	dev_bound_next_round,
